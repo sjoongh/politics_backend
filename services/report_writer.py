@@ -5,6 +5,7 @@ import re
 import httpx
 
 from utils.ai_budget import KST
+from utils.source_links import approved_for
 from utils.original_report import Assignment, Draft, Research, Statute, Story, fingerprint
 
 
@@ -30,9 +31,7 @@ def statute_text(ref: Statute, html: str):
 
 def vote_text(ref, issue_id, row):
     vote = row.get("vote") or {}
-    valid_link = (issue_id in (row.get("issue_ids") or []) or
-                  (row.get("issue_id") == issue_id and row.get("link_status") in ("auto", "confirmed")))
-    if (not valid_link or row.get("link_status") in ("pending", "rejected") or
+    if (not approved_for(row, issue_id) or
             row.get("type") != "assembly_vote" or row.get("actor_type") != "assembly" or
             vote.get("bill_id") != ref.bill_id or row.get("url") != ref.url):
         raise ValueError("이슈와 표결 원자료 연결을 확인하세요.")
