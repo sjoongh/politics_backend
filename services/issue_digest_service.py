@@ -10,6 +10,7 @@
 from datetime import datetime, timezone
 from firebase.firebase_config import db
 from datetime import timedelta
+from utils.issue_display import topic_heading
 from utils.issue_digest import build_digest, rerank, news_status, QUIET_DAYS
 
 COLLECTION = "issues"
@@ -74,6 +75,7 @@ class IssueDigestService:
                 issues += self._load_issues(missing)
         else:
             issues = self._load_issues(issue_ids)
+        articles = ctx.loaded_articles() if ctx else {}
         updated = scanned = 0
         for iss in issues:
             scanned += 1
@@ -82,6 +84,9 @@ class IssueDigestService:
                 sources = self._sources_for(iss["id"])
             digest = build_digest(iss, sources, now)
             patch = {}
+            heading = topic_heading(iss, articles) if articles else None
+            if heading and heading != iss.get("topic_heading"):
+                patch["topic_heading"] = heading
             if not _same_digest(iss.get("digest"), digest):
                 patch["digest"] = digest
             if iss.get("active") is None:

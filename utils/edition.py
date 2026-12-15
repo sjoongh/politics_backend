@@ -25,9 +25,12 @@ def kst_date(ts):
 
 
 def _snapshot(issue: dict) -> dict:
-    dg = issue.get("digest") or {}
     summary = to_summary(issue)
+    dg = summary.get("digest") or {}
     out = {k: summary.get(k) for k in SNAPSHOT_KEYS}
+    for key in ("display_title", "media_at"):
+        if summary.get(key):
+            out[key] = summary[key]
     if summary.get("summary_basis"):
         out["summary_basis"] = summary["summary_basis"]
     if summary.get("has_report"):

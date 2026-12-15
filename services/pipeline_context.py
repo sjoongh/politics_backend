@@ -18,6 +18,10 @@ class PipelineContext:
             self._articles, self._articles_n = list(self._la(limit)), limit
         return self._articles
 
+    def loaded_articles(self) -> dict:
+        """이미 읽은 제목을 재사용하고 집계 단계에서 새 조회를 만들지 않는다."""
+        return {a["id"]: a for a in self._articles or []}
+
     def active_issues(self) -> list:
         if self._issues is None:
             self._issues = [i for i in self._li() if i.get("active") is not False]
