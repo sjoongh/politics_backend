@@ -55,6 +55,14 @@ def save_local(record, suffix):
     return path
 
 
+def save_draft(draft):
+    path = save_local(draft, "draft")
+    with path.with_suffix(".md").open("x", encoding="utf8") as handle:
+        handle.write("미발행 초안\n\n# " + draft.story.headline + "\n\n"
+                     + "\n\n".join(p.text for p in draft.story.paragraphs) + "\n")
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["sources", "prepare", "draft", "review", "publish"])
@@ -90,12 +98,7 @@ def main():
             with redirect_stdout(sys.stderr):
                 _, evidence = research(packet)
             draft = compose(packet, evidence, story)
-            path = save_local(draft, "draft")
-            preview = path.with_suffix(".md")
-            with preview.open("x", encoding="utf8") as handle:
-                handle.write("미발행 초안\n\n# " + story.headline + "\n\n"
-                             + "\n\n".join(p.text for p in story.paragraphs) + "\n")
-            print(path)
+            print(save_draft(draft))
             return
         draft = Draft.model_validate_json(raw)
         _, evidence = research(draft)

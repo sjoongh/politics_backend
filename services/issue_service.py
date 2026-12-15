@@ -3,6 +3,8 @@ from datetime import datetime
 
 from firebase.firebase_config import db
 from models.model import IssueSeed, EventSeed
+from utils.issue_topics import related_statutes
+from utils.source_links import approved_for
 from utils.issue_rules import (
     is_valid_status, to_summary, sort_events, article_public, patchable,
 )
@@ -160,6 +162,10 @@ class IssueService:
         ids = IssueService._ordered_article_ids(issue)
         articles = IssueService._load_articles(ids[:article_limit])
         issue["articles"] = articles
+        issue["related_statutes"] = [
+            {"label": ref.label, "url": ref.url}
+            for ref in related_statutes(issue, [a.get("title") or "" for a in articles])
+        ]
         issue["article_total"] = len(ids)
         issue["articles_cursor"] = encode_cursor({"o": article_limit}) if len(ids) > article_limit else None
 
@@ -185,8 +191,7 @@ class IssueService:
                 "id", "type", "actor_type", "actor_name", "title", "summary",
                 "claim_summary", "position", "source_bias", "url", "published_at", "bill", "vote")}
         si = IssueService._linked_sources(issue_id)
-        ok = [s for s in si if s.get("link_status") in ("auto", "confirmed")
-              or issue_id in (s.get("issue_ids") or [])]
+        ok = [s for s in si if approved_for(s, issue_id)]
         from utils.party_stance import group_by_party
         issue["source_panels"] = {
             "government": [_public(s) for s in ok if s.get("type") == "gov_policy"],

@@ -93,6 +93,17 @@ def is_rejected(source: dict, issue_id: str) -> bool:
     return any(l.get("issue_id") == issue_id and l.get("status") == "rejected" for l in _links(source))
 
 
+def approved_for(source: dict, issue_id: str) -> bool:
+    """해당 이슈의 검수 결과 우선. 구 문서만 파생 필드로 확인한다."""
+    if _links(source):
+        return not is_rejected(source, issue_id) and issue_id in issue_ids_of(source)
+    status = source.get("link_status")
+    if status in ("pending", "rejected"):
+        return False
+    return (issue_id in (source.get("issue_ids") or []) or
+            (source.get("issue_id") == issue_id and status in APPROVED))
+
+
 def issue_ids_of(source: dict) -> list:
     out = []
     for l in _links(source):
