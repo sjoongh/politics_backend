@@ -147,6 +147,10 @@ class IssueService:
         issue = doc.to_dict()
         issue["id"] = doc.id
         public = to_summary(issue)
+        issue.pop("topic_heading", None)
+        for key in ("display_title", "media_at"):
+            if key in public:
+                issue[key] = public[key]
         issue["summary"] = public["summary"]
         issue["digest"] = public["digest"]
         if public.get("summary_basis"):

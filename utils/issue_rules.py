@@ -1,6 +1,7 @@
 """이슈 추적 순수 로직 (firebase 비의존, 테스트 대상)."""
 from urllib.parse import urlsplit
 from utils.original_report import public_report
+from utils.issue_display import display_title
 
 VALID_STATUS = {"진행중", "계류", "가결", "부결", "종결", "소강"}
 SUMMARY_KEYS = ("id", "slug", "title", "summary", "status", "category", "started_at", "updated_at",
@@ -34,6 +35,17 @@ def to_summary(issue: dict) -> dict:
     if isinstance(out["digest"], dict) and "stance" in out["digest"]:
         out["digest"] = {**out["digest"], "stance": [
             s for s in out["digest"]["stance"] or [] if s.get("basis") in ("official", "vote")]}
+    label = display_title(issue)
+    if label:
+        out["display_title"] = label
+    # 상세의 보도 분포와 동일한 기사 메타를 사용한다. 이전 집계가 남아 있어도 그대로 표시하지 않는다.
+    meta = issue.get("article_meta") or {}
+    if meta:
+        digest = out["digest"] or {}
+        out["digest"] = {**digest, "counts": {**(digest.get("counts") or {}), "media": len(meta)}}
+        latest = max((str((row or {}).get("at") or "") for row in meta.values()), default="")
+        if latest:
+            out["media_at"] = latest
     report = public_report(out["id"], issue.get("published_report"))
     if report and issue.get("active") is not False:
         out["summary"] = report["headline"]

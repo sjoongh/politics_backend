@@ -148,6 +148,12 @@ class NewsIssueService:
                     if cur_doc.get("active") is None:
                         patch["active"] = True
                     ref.update(patch)
+                    # 같은 실행의 집계와 판 생성도 방금 저장한 연결 목록을 사용한다.
+                    cached = next((i for i in existing if i["id"] == issue_id), None)
+                    if cached is not None:
+                        cached.update(patch)
+                    elif cur_doc.get("active") is not False:
+                        existing.append({**cur_doc, **patch, "id": issue_id})
                     updated += 1
                 else:
                     doc.update({"started_at": _now(), "events": [], "ai_summarized": False})
