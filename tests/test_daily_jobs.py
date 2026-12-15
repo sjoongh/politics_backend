@@ -68,6 +68,16 @@ def test_today_dedup_needs_event_and_substantial_overlap():
     assert not build_edition("2026-12-16", rows, [], None)["duplicate_issue_ids"]
 
 
+def test_same_rank_uses_list_order_even_when_loaded_in_reverse():
+    rows = [issue(2), issue(1), issue(3, "박나라 청문회")]
+    for row in rows:
+        row["digest"]["rank"] = 19.992
+    for order in (rows, rows[::-1]):
+        edition = build_edition("2026-12-15", order, [], None)
+        assert [r["id"] for r in edition["top_issues"]] == ["i1", "i3"]
+        assert edition["duplicate_issue_ids"] == ["i2"]
+
+
 def test_laws_use_relevant_context_not_generic_keywords():
     hearing = issue(1, "김가람 청문회")
     assert not related_statutes(hearing, ["김가람 청문회", "다른 장관 후보자 인사청문회"])

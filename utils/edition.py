@@ -61,7 +61,8 @@ def distinct_news(ordered):
 
 def _ranked(issues, date):
     day = _active_on(issues, date)
-    day.sort(key=lambda i: float((i.get("digest") or {}).get("rank") or 0), reverse=True)
+    # 동점이면 이슈 목록의 order_by("__name__")와 동일하게 정렬한다.
+    day.sort(key=lambda i: (-float((i.get("digest") or {}).get("rank") or 0), i["id"]))
     return distinct_news(day)
 
 
