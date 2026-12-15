@@ -76,3 +76,33 @@ def test_partial_export_never_deletes_a_deployed_file():
     # 처음 배포(manifest 404)면 일부만 있어도 배포한다
     assert safe_to_deploy(missing_today, 404, None)
     assert not safe_to_deploy([], 404, None)
+
+
+def test_search_catalog_reuses_fresh_ranking_without_resetting_ttl(monkeypatch, tmp_path):
+    import json
+    from scripts import export_snapshots as export
+
+    old = {"id": "a", "digest": {"counts": {"media": 754}}}
+    latest = {"id": "a", "digest": {"counts": {"media": 767}}, "media_at": "2026-12-15T06:41:58Z"}
+    other = {"id": "b", "title": "유지"}
+    entry = next(s for s in SNAPSHOTS if s["file"] == "issues-catalog-200.json")
+    prev = wrap(entry, {"success": True, "data": [other, old]}, datetime.now(timezone.utc) - timedelta(hours=2))
+    calls = []
+
+    def read(url, timeout):
+        if "issues-catalog-200.json" in url:
+            return 200, prev
+        if url.startswith(export.PAGES_BASE):
+            return 404, None
+        calls.append(url)
+        if "/api/issues?" in url:
+            return 200, {"success": True, "data": {"items": [latest, {"id": "not-in-catalog"}]}}
+        return 200, {"success": True, "data": {}}
+
+    monkeypatch.setattr(export, "_get_json", read)
+    assert export.run(str(tmp_path)) == 0
+    actual = json.loads((tmp_path / "v1" / entry["file"]).read_text())
+    assert actual == {**prev, "body": {"success": True, "data": [other, latest]}}
+    assert prev["body"]["data"] == [other, old]
+    assert not any("limit=200" in url for url in calls)
+    assert export.align_catalog(prev, {}) == prev

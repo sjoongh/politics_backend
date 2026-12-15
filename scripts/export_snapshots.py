@@ -37,12 +37,24 @@ def _get_json(url: str, timeout: int):
         return 0, None
 
 
+def align_catalog(doc, ranked):
+    """검색 대상·순서·전체 갱신 시각을 유지하고, 이번에 다시 확인한 동일 이슈의 공개 요약만 맞춘다."""
+    body = doc.get("body") or {}
+    items = body.get("data")
+    if not ranked or not isinstance(items, list):
+        return doc
+    rows = [ranked.get(row.get("id"), row) if isinstance(row, dict) else row for row in items]
+    return {**doc, "body": {**body, "data": rows}}
+
+
 def run(out_dir: str) -> int:
     now = datetime.now(timezone.utc)
     os.makedirs(os.path.join(out_dir, "v1"), exist_ok=True)
     manifest = {"generated_at": now.isoformat(), "files": {}}
     prev_status, prev_manifest = _get_json(f"{PAGES_BASE}/v1/manifest.json?t={int(time.time())}", timeout=15)
     written = 0
+    # 순위 목록 두 개를 먼저 조회하므로 검색 목록 갱신을 위해 API를 한 번 더 부르지 않는다.
+    ranked = {}
     for entry in SNAPSHOTS:
         key = canonical_key(entry["path"], entry["params"])
         _, prev = _get_json(f"{PAGES_BASE}/v1/{entry['file']}?t={int(time.time())}", timeout=15)
@@ -58,6 +70,14 @@ def run(out_dir: str) -> int:
         if doc is None:
             print(f"[snapshot] {key}: 정상본 없음 → 파일 생략")
             continue
+        if entry["path"] == "/api/issues":
+            if fresh is not None and entry["params"].get("sort") == "rank":
+                data = fresh["data"]
+                if isinstance(data, dict):
+                    ranked.update({row["id"]: row for row in data.get("items") or []
+                                   if isinstance(row, dict) and row.get("id")})
+            elif fresh is None and entry["file"] == "issues-catalog-200.json":
+                doc = align_catalog(doc, ranked)
         with open(os.path.join(out_dir, "v1", entry["file"]), "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
         manifest["files"][entry["file"]] = {"request": doc["request"], "generated_at": doc["generated_at"],
