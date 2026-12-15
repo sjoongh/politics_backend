@@ -105,3 +105,29 @@ def test_list_articles_second_page(monkeypatch):
     assert len(page["items"]) == 9          # 40 - 30 - 1 missing(a5 위치가 뒤쪽이면 달라질 수 있어 total로 검증)
     assert page["next_cursor"] is None
     assert db.get_all_calls == 2
+
+
+def test_legacy_press_not_in_detail_share_or_edition(monkeypatch):
+    import firebase.firebase_config as config
+    import routers.share_router as share
+    import services.edition_service as editions
+    db = _fixture()
+    for module in (mod, config, editions):
+        monkeypatch.setattr(module, "db", db)
+    leak = "과거 기사 발췌"
+    db.data["articles"]["a28"].update(ai_summary=leak, summary=leak, image_url=leak)
+    press = [{"basis": "press", "evidence": leak}]
+    db.data["issues"]["iss"].update(summary=leak, ai_summarized=True, auto_key="bill:test",
+                                     digest={"stance": press}, press_stance=press)
+    db.data["editions"] = {"d": {"overview": leak, "top_issues": [
+        {"id": "issue_news_x", "summary": leak}, {"id": "issue_bill_x", "summary": leak},
+        {"id": "issue_bill_y", "summary": "표결 요약", "summary_basis": "bill"},
+        {"id": "manual", "summary": "수동 작성"}]}}
+    detail = mod.issue_service.get_detail("iss")
+    assert detail["success"] and leak not in str(detail)
+    assert share._fetch_issue_meta("iss")["description"] is None
+    assert share._fetch_article_meta("a28")["description"] == db.data["articles"]["a28"]["source"]
+    rows = editions.edition_service.get("d")["data"]["edition"]
+    assert leak not in str(rows)
+    assert [s["summary"] for s in rows["top_issues"]] == [None, None, "표결 요약", "수동 작성"]
+    assert db.data["issues"]["iss"]["summary"] == leak

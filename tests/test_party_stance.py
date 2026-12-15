@@ -23,4 +23,4 @@ def test_group_by_party_counts_and_sorts():
     g = group_by_party(arts)
     assert g[0]["party"] == "국민의힘" and g[0]["count"] == 2   # 최다 먼저
     parties = {x["party"] for x in g}
-    assert "더불어민주당" in parties
+    assert "더불어민주당" not in parties  # 과거 기사 요약은 분류에 쓰지 않는다

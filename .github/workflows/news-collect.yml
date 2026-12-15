@@ -31,9 +31,9 @@ jobs:
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
           ASSEMBLY_API_KEY: ${{ secrets.ASSEMBLY_API_KEY }}
           ASSEMBLY_AGE: "22"
+          PRESS_FEEDS_ENABLED: ${{ vars.PRESS_FEEDS_ENABLED || '1' }}
           AI_THROTTLE_SEC: "2"
           GEMINI_DAILY_BUDGET: "18"
-          STANCE_PRESS: "0"
           LINK_NEWS_ISSUES: "1"   # 2026-11-16 활성: 표결·고유 법안만 자동, 의원 발의 개정안은 검수 대기
         run: python scripts/run_pipeline.py
       # GitHub는 리포 60일 무활동 시 schedule 워크플로를 자동 비활성화(disabled_inactivity)한다.

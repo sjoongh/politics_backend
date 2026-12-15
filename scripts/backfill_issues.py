@@ -90,7 +90,7 @@ def cmd_digest(apply: bool) -> int:
         print("dry-run (no writes). --apply to write.")
         return 0
     path = dump_backup("digest", backups)
-    out = issue_digest_service.refresh(issue_ids=None, press=False)
+    out = issue_digest_service.refresh(issue_ids=None)
     print(f"applied={out['data']['updated']} backup={path}")
     return 0
 
@@ -163,7 +163,7 @@ def cmd_prune_crosslink(apply: bool) -> int:
         keep, drop = [], []
         for aid in (iss.get("article_ids") or []):
             a = arts.get(aid)
-            blob = ((a or {}).get("title") or "") + " " + ((a or {}).get("ai_summary") or "")
+            blob = ((a or {}).get("title") or "")
             (keep if a is None or article_matches_issue(blob, iss, min_tokens=1) else drop).append(aid)
         if drop:
             keep_set = set(keep)
@@ -185,7 +185,7 @@ def cmd_prune_crosslink(apply: bool) -> int:
     # 이번에 바꾼 이슈 + 이전 실행이 중단돼 digest가 기사 수와 어긋난 이슈까지 재계산(재실행 복구)
     stale = [i["id"] for i in issues if ((i.get("digest") or {}).get("counts") or {}).get("media") not in (None, len(i.get("article_meta") or {}))]
     targets = sorted({iid for iid, _ in patches} | set(stale))
-    issue_digest_service.refresh(issue_ids=targets, press=False)
+    issue_digest_service.refresh(issue_ids=targets)
     print(f"applied={len(patches)} digest_refreshed={len(targets)} backup={path}")
     return 0
 
@@ -259,7 +259,7 @@ def _retitle_news(iss: dict, arts: list, known: set, now) -> dict:
     phrase = kws[0] if kws and kws[0] not in cur_people else ""
     cnt = Counter()
     for a in arts:
-        for n in extract_entities(a.get("title"), a.get("ai_summary"), known).get("names") or []:
+        for n in extract_entities(a.get("title"), "", known).get("names") or []:
             cnt[n] += 1
     people = [n for n, _ in sorted(cnt.items(), key=lambda kv: (-kv[1], kv[0]))] or list(cur_people)
     person = people[0] if people else None

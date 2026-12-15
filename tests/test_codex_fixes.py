@@ -46,7 +46,8 @@ def test_link_unlinked_updates_ctx_source_in_place(monkeypatch):
     db = WriteDB({"issues": {"A": dict(issue_a)}, "source_items": {"s1": dict(src)}, "articles": {}})
     monkeypatch.setattr(lsvc, "db", db)
     ctx = PipelineContext(load_articles=lambda n: [], load_issues=lambda: [dict(issue_a)],
-                          load_sources=lambda d: [src], load_member_names=lambda: set())
+                          load_sources=lambda d: [src], load_member_names=lambda: set(),
+                          now_iso="2026-11-11T00:00:00+00:00")
     asyncio.run(lsvc.source_link_service.link_unlinked(ctx=ctx))
     shared = ctx.recent_sources(14)[0]
     assert shared is src and "A" in (shared.get("issue_ids") or [])
@@ -61,7 +62,8 @@ def test_crosslink_keeps_previous_links_on_shared_source(monkeypatch):
     db = WriteDB({"issues": {"B": dict(issue_b)}, "source_items": {"s1": dict(src)}, "articles": {}})
     monkeypatch.setattr(lsvc, "db", db)
     ctx = PipelineContext(load_articles=lambda n: [], load_issues=lambda: [dict(issue_b)],
-                          load_sources=lambda d: [src], load_member_names=lambda: set())
+                          load_sources=lambda d: [src], load_member_names=lambda: set(),
+                          now_iso="2026-11-11T00:00:00+00:00")
     asyncio.run(lsvc.source_link_service.crosslink(ctx=ctx))
     assert set(db.data["source_items"]["s1"]["issue_ids"]) == {"A", "B"}
 

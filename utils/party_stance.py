@@ -39,7 +39,7 @@ def group_by_party(articles):
     """기사 목록 → [{party, count, articles}] — 각 기사를 '발화 주체' 정당 1곳에만 귀속."""
     groups = {}
     for a in (articles or []):
-        p = primary_party(a.get("title"), a.get("ai_summary"))
+        p = primary_party(a.get("title"))
         if not p:
             continue
         groups.setdefault(p, []).append({

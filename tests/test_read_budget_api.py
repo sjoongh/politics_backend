@@ -205,7 +205,6 @@ def test_politics_and_summary_gets_are_cacheable(monkeypatch):
     for url in ("/api/politics/president", "/api/politics/policies", "/api/politics/statements"):
         assert c.get(url).headers["cache-control"].startswith("public"), url
 
-    monkeypatch.setattr(sr.ai_summary_service, "get_daily_summary", _ok({"summary": None}))
     _, c2 = _client(sr, "/api/summaries")
     assert c2.get("/api/summaries/daily").headers["cache-control"].startswith("public")
 
@@ -219,17 +218,11 @@ def test_collect_stops_on_read_errors_without_ai_calls(monkeypatch):
     monkeypatch.setattr(ns, "feedparser", types.SimpleNamespace(parse=lambda text: fake_feed))
     fetched = []
     monkeypatch.setattr(ns.requests, "get", lambda url, **k: fetched.append(url) or types.SimpleNamespace(text="", encoding=None))
-    calls = []
-
-    async def _summ(*a, **k):
-        calls.append(a)
-        return {"success": False, "message": "x"}
-    monkeypatch.setattr(ns.ai_summary_service, "summarize_by_category", _summ)
-    monkeypatch.setattr(ns, "fetch_article_text", lambda url: calls.append(url) or "")
+    monkeypatch.setenv("PRESS_FEEDS_ENABLED", "1")
     svc = ns.NewsService()
     svc.request_delay = 0
     res = asyncio.run(svc.collect_news_from_rss())
-    assert res["success"] and calls == []
+    assert res["success"] and not res["data"]["articles"]
     assert svc.read_errors == ns.READ_ERROR_BREAKER   # 첫 피드 안에서도 곧바로 멈춤
     assert len(fetched) == 1          # 첫 피드에서 멈추고 나머지 피드는 요청하지 않음
 
@@ -266,3 +259,27 @@ def test_member_list_is_cdn_cacheable(monkeypatch):
     _, c = _client(mr, "/api/members")
     r = c.get("/api/members?limit=400")
     assert r.status_code == 200 and r.headers["cache-control"].startswith("public")
+
+
+def test_legacy_press_is_not_searchable_or_sent_to_model(fake, monkeypatch):
+    import utils.gemini_rest as gemini
+    from unittest.mock import AsyncMock
+    monkeypatch.setenv("AI_SEARCH_GEMINI", "1")
+    gemini._PARSE_CACHE.clear()
+    generate = AsyncMock(return_value=('{"keywords":["예산"]}', None))
+    monkeypatch.setattr(gemini, "_generate", generate)
+    result = asyncio.run(ns.news_service.ai_search("예산", include_briefing=True))["data"]
+    assert result["items"] and not result["briefing"]
+    assert all("ai_summary" not in row and "keywords" not in row for row in result["items"])
+    assert generate.await_count == 1 and "기사 0 예산" not in generate.call_args.args[0]
+    assert generate.call_args.kwargs["kind"] == "search"
+    assert not asyncio.run(ns.news_service.search_articles("요약"))["data"]["articles"]
+    gemini._PARSE_CACHE.clear()
+
+
+def test_deprecated_daily_summary_routes():
+    import routers.summary_router as sr
+    app, client = _client(sr, "/api/summaries")
+    assert client.get("/api/summaries/daily").json()["data"]["summary"] is None
+    app.dependency_overrides[sr.auth_service.get_current_user] = lambda: {"role": "admin"}
+    assert client.post("/api/summaries/daily").status_code == 410

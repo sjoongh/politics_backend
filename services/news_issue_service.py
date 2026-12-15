@@ -1,7 +1,7 @@
 """뉴스 기반 현안 이슈 자동 생성.
 
 최근 기사를 엔티티/표현으로 클러스터링 → 여러 출처가 다룬 것만 이슈로 승격.
-제목/요약은 규칙 기반(AI 미사용). 결정적 id로 멱등, 기존 이슈와 중복 회피.
+제목은 규칙 기반(AI 미사용). 결정적 id로 멱등, 기존 이슈와 중복 회피.
 """
 import re
 import hashlib
@@ -56,7 +56,7 @@ class NewsIssueService:
             arts = []
             for a in raw:
                 a = dict(a)
-                a["entities"] = extract_entities(a.get("title"), a.get("ai_summary"), known)
+                a["entities"] = extract_entities(a.get("title"), "", known)
                 arts.append(a)
 
             clusters = cluster_articles(arts, window_days=days, min_articles=2, min_sources=2)
@@ -109,7 +109,7 @@ class NewsIssueService:
                     ref = db.collection("issues").document(target["id"])
                     cur_doc = ref.get().to_dict() or {}
                     patch = {**attach_articles(cur_doc, members), "updated_at": _now()}
-                    if cur_doc.get("auto_generated") and not cur_doc.get("ai_summarized"):
+                    if str(cur_doc.get("auto_key") or "").startswith("bill:") and not cur_doc.get("ai_summarized"):
                         patch["summary"] = fallback_summary({**cur_doc, **patch}, by_id)
                     ref.update(patch)
                     target.update(patch)
@@ -145,8 +145,6 @@ class NewsIssueService:
                     # 인물 목록도 현재 군집 기준으로 갱신(생성 시 값에 고정돼 병합 판정에서 계속 탈락하던 문제)
                     patch["entities"] = {**(cur_doc.get("entities") or {}), "people": people}
                     patch.update(attach_articles(cur_doc, members))
-                    if not cur_doc.get("ai_summarized"):
-                        patch["summary"] = fallback_summary({**cur_doc, **patch, "auto_key": doc["auto_key"]}, by_id)
                     if cur_doc.get("active") is None:
                         patch["active"] = True
                     ref.update(patch)
@@ -154,7 +152,7 @@ class NewsIssueService:
                 else:
                     doc.update({"started_at": _now(), "events": [], "ai_summarized": False})
                     doc.update(attach_articles({"article_ids": []}, members))
-                    doc["summary"] = fallback_summary(doc, by_id)
+                    doc["summary"] = ""
                     ref.set(doc)
                     existing.append(doc)
                     created += 1
@@ -168,59 +166,6 @@ class NewsIssueService:
         except Exception as e:
             print(f"[generate_news_issues] {e!r}")
             return {"success": False, "message": "뉴스 이슈 생성 실패"}
-
-
-    async def summarize_pending_issues(self, limit: int = 10, ctx=None) -> dict:
-        """자동 이슈의 요약을 AI 사건요약으로(예산 안에서). 대상: 미요약이거나 근거가 크게 바뀐 이슈.
-        예산 거부(budget)·쿼터(http_429)가 나오면 즉시 중단한다."""
-        import asyncio
-        from utils.gemini_rest import summarize_issue
-        from utils.collect_config import ai_throttle_seconds
-        from utils.evidence_hash import evidence_hash
-        try:
-            throttle = ai_throttle_seconds()
-            autos = []
-            pool = ctx.active_issues() if ctx is not None else [{**d.to_dict(), "id": d.id} for d in db.collection("issues").stream()]
-            for iss in pool:
-                if not iss.get("auto_generated") or iss.get("active") is False:
-                    continue
-                ids = iss.get("article_ids") or []
-                h = evidence_hash(ids)
-                if not iss.get("ai_summarized"):
-                    autos.append(iss)
-                elif h != iss.get("evidence_hash") and len(ids) >= int(iss.get("evidence_n") or 0) + 5:
-                    autos.append(iss)
-            autos.sort(key=lambda x: ((x.get("digest") or {}).get("rank") or x.get("newsworthiness") or 0),
-                       reverse=True)
-            done = 0
-            stop = None
-            if ctx is not None:
-                autos = [a for a in autos if a["id"] in set(ctx.changed_issue_ids)] or autos
-            for iss in autos[:limit]:
-                ids = (iss.get("article_ids") or [])[:8]
-                refs = [db.collection("articles").document(a) for a in ids]
-                arts = [a.to_dict() for a in db.get_all(refs) if a.exists] if refs else []
-                snippets = [(a.get("title") or "") + " — " + (a.get("ai_summary") or "")[:120] for a in arts]
-                if not snippets:
-                    continue
-                summary, reason = await summarize_issue(iss.get("title"), snippets)
-                if not summary:
-                    if reason in ("budget", "http_429"):
-                        stop = reason
-                        break
-                    continue  # 일시 실패는 다음 run 재시도
-                db.collection("issues").document(iss["id"]).update(
-                    {"summary": summary, "ai_summarized": True,
-                     "evidence_hash": evidence_hash(iss.get("article_ids") or []),
-                     "evidence_n": len(iss.get("article_ids") or []), "updated_at": _now()})
-                done += 1
-                if throttle:
-                    await asyncio.sleep(throttle)
-            return {"success": True, "message": "AI 사건요약",
-                    "data": {"summarized": done, "scanned": len(autos[:limit]), "stopped": stop}}
-        except Exception as e:
-            print(f"[summarize_pending_issues] {e!r}")
-            return {"success": False, "message": "AI 사건요약 실패"}
 
 
 news_issue_service = NewsIssueService()
