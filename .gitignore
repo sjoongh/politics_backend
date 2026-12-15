@@ -197,3 +197,4 @@ serviceAccount*.json
 # superpowers 작업 스크래치
 .superpowers/
 backups/
+report-drafts/

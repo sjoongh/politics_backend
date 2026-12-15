@@ -9,6 +9,7 @@ __pycache__/
 .omc/
 .superpowers/
 docs/
+report-drafts/
 tests/
 firebase-adminsdk.json
 *-adminsdk*.json

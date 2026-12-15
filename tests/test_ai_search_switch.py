@@ -22,7 +22,10 @@ def test_parse_and_briefing_skip_gemini_when_off(monkeypatch):
         raise AssertionError("Gemini must not be called when disabled")
     monkeypatch.setattr(g, "_generate", boom)
     assert asyncio.run(g.parse_query("대주주 기준")) == (None, "disabled")
-    assert asyncio.run(g.synthesize_briefing("q", [{"id": "a"}])) == (None, "disabled")
+    import services.news_service as ns
+    monkeypatch.setattr(ns, "recent_articles", lambda: [{"id": "a", "title": "대주주 기준"}])
+    data = asyncio.run(ns.news_service.ai_search("대주주", include_briefing=True))["data"]
+    assert data["briefing"] is None and data["ai"]["briefing_reason"] == "disabled"
 
 
 def test_parse_calls_gemini_when_on(monkeypatch):

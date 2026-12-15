@@ -7,7 +7,7 @@
 입장(stance) 원칙: 근거 유형(basis)을 반드시 단다.
 - official: 정부 발표의 AI 보강 position(행위자는 부처명)
 - vote: 표결의 정당별 찬반 관측치(다수결로 '입장'을 단정하지 않음)
-- press: 보도에서 추출(기본 비활성, 상세에서만 표시)
+- press: 과거 보도 추출값은 갱신·공개에서 제외
 법안 소스(actor '국회', position 'propose')는 입장이 아니므로 쓰지 않는다.
 """
 from datetime import datetime, timezone

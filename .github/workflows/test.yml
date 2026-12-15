@@ -13,6 +13,6 @@ jobs:
         with:
           python-version: "3.11"
       # 라우터 테스트가 fastapi/pydantic을 쓰므로 런타임 의존 전체 설치(슬림 requirements)
-      - run: pip install -r requirements.txt pytest
+      - run: pip install -r requirements.txt pytest beautifulsoup4 trafilatura
       - name: Run pure-logic tests
         run: python -m pytest tests/ -q

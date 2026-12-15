@@ -29,14 +29,7 @@ class EditionService:
                 sources = [{**d.to_dict(), "id": d.id} for d in db.collection("source_items")
                            .where("published_at", ">=", cutoff)
                            .order_by("published_at", direction=_fs.Query.DESCENDING).limit(400).stream()]
-        overview = None
-        try:
-            snap = db.collection("daily_summaries").document(date).get()
-            if snap.exists:
-                overview = (snap.to_dict() or {}).get("overview")
-        except Exception:  # noqa: BLE001
-            overview = None
-        edition = build_edition(date, issues, sources, overview)
+        edition = build_edition(date, issues, sources, None)
         db.collection(COLLECTION).document(date).set(edition)
         return {"success": True, "message": "판 생성",
                 "data": {"date": date, "top": len(edition["top_issues"]), "votes": len(edition["assembly"]["votes"]),
@@ -48,6 +41,12 @@ class EditionService:
         if not snap.exists:
             return {"success": True, "message": "판 없음", "data": {"edition": None, "other_issues": []}}
         edition = snap.to_dict()
+        edition["overview"] = None
+        for row in edition.get("top_issues") or []:
+            # 구 판에는 ai_summarized가 없어 법안의 보도 요약도 구별할 수 없다.
+            if (not row.get("has_report") and not row.get("summary_basis")
+                    and str(row.get("id")).startswith(("issue_news_", "issue_bill_"))):
+                row["summary"] = None
         others = []
         ids = edition.get("other_issue_ids") or []
         if ids:

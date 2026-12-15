@@ -128,7 +128,8 @@ class SourceIngestService:
                 docs = (db.collection("source_items")
                         .order_by("created_at", direction=firestore.Query.DESCENDING)
                         .limit(200).stream())
-            targets = [d for d in docs if not (d.to_dict().get("summary"))][:limit]
+            targets = [d for d in docs if d.to_dict().get("type") in ("assembly_bill", "assembly_vote", "gov_policy")
+                       and not d.to_dict().get("summary")][:limit]
             for d in targets:
                 s = d.to_dict()
                 # 정부자료는 발췌(excerpt) 사용, 없으면 제목 — 본문 근거로 요약 품질↑

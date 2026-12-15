@@ -71,8 +71,9 @@ def _fetch_issue_meta(issue_id: str):
         doc = db.collection("issues").document(issue_id).get()
         if not doc.exists:
             return None
-        d = doc.to_dict()
-        return {"title": d.get("title"), "description": d.get("summary") or d.get("description"),
+        from utils.issue_rules import to_summary
+        d = to_summary({**doc.to_dict(), "id": issue_id})
+        return {"title": d.get("title"), "description": d.get("summary"),
                 "version": _version(d)}
     except Exception as e:  # noqa: BLE001
         log.warning("share issue fetch failed: %s", e)
@@ -85,8 +86,10 @@ def _fetch_article_meta(article_id: str):
         doc = db.collection("articles").document(article_id).get()
         if not doc.exists:
             return None
-        d = doc.to_dict()
-        return {"title": d.get("title"), "description": d.get("summary"), "version": _version(d)}
+        from utils.issue_rules import article_public
+        article = article_public(doc.to_dict())
+        d = {"title": article.get("title"), "description": article.get("source")}
+        return {**d, "version": _version(d)}
     except Exception as e:  # noqa: BLE001
         log.warning("share article fetch failed: %s", e)
         return FETCH_FAILED

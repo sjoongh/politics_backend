@@ -59,7 +59,7 @@ async def ai_search_news(
     include_briefing: bool = False,
     limit: int = Query(20, ge=1, le=50),
 ):
-    """AI 자연어 검색. Gemini로 질의를 구조화해 랭킹하고, 옵션으로 짧은 브리핑을 생성.
+    """AI 자연어 검색. 질의만 구조화하며, 기존 include_briefing 요청에도 기사 기반 생성은 하지 않는다.
     Gemini 키가 없거나 실패하면 부분문자열 폴백으로 동작한다."""
     ip = _client_ip(request)
     if not _ai_search_limiter.allow(ip):

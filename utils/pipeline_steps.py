@@ -2,7 +2,7 @@
 LIGHT = ["collect_news", "check_freshness"]   # check_freshness: 최신 기사 1건만 읽어 수집 정지를 실패로 드러낸다
 HEAVY = ["ingest_gov", "ingest_bills", "ingest_votes", "enrich_pending", "generate_bill_issues",
          "link_unlinked", "crosslink", "generate_news_issues", "link_news_issues",
-         "summarize_pending_issues", "refresh_digest", "build_edition"]
+         "refresh_digest", "build_edition"]
 DAILY = ["enrich_member_bills", "enrich_member_votes"]   # 의원 300명 전수 읽기 → 하루 1회(KST 03시)
 HEAVY_EVERY_HOURS = 3
 DAILY_HOUR = 3

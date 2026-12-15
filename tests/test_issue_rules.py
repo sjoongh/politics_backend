@@ -34,7 +34,8 @@ def test_article_public_subset():
            "view_count": 99, "bookmark_count": 3}
     out = article_public(art)
     assert "view_count" not in out and "bookmark_count" not in out
-    assert out["ai_summary"] == "s" and out["id"] == "1"
+    assert article_public({"source": "정치", "source_url": "https://www.newsis.com/a"})["source"] == "뉴시스"
+    assert "ai_summary" not in out and "image_url" not in out and out["id"] == "1"
 
 
 def test_patchable_filters_protected_fields():

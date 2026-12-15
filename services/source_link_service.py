@@ -123,7 +123,7 @@ class SourceLinkService:
                 add = []
                 for a in arts:
                     aid = a.get("id")
-                    blob = (a.get("title", "") + " " + a.get("ai_summary", ""))
+                    blob = (a.get("title", ""))
                     if aid and aid not in existing and article_matches_issue(blob, iss):
                         add.append(a)
                     if len(add) >= 12:

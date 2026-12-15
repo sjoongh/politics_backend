@@ -7,17 +7,12 @@
 계산해 사흘 지난 이슈가 같은 점수로 1위에 머물렀다(2026-11-16 관측). 추가 읽기 없음, 차이 0.1↑만 쓴다.
 뉴스 이슈는 30일 무활동이면 '소강'. ctx(최근 30일) 밖으로 나간 '진행중' 이슈는 30~90일 구간 조회로 잡는다.
 """
-import os
 from datetime import datetime, timezone
 from firebase.firebase_config import db
 from datetime import timedelta
 from utils.issue_digest import build_digest, rerank, news_status, QUIET_DAYS
 
 COLLECTION = "issues"
-
-
-def _press_enabled() -> bool:
-    return os.getenv("STANCE_PRESS", "0").strip().lower() in ("1", "true", "yes", "on")
 
 
 def _same_digest(a: dict, b: dict) -> bool:
@@ -65,8 +60,7 @@ class IssueDigestService:
                 out.append(s)
         return out
 
-    def refresh(self, issue_ids=None, sources_by_issue=None, press=None, ctx=None) -> dict:
-        press = _press_enabled() if press is None else press
+    def refresh(self, issue_ids=None, sources_by_issue=None, ctx=None) -> dict:
         now = datetime.now(timezone.utc)
         if ctx is not None and issue_ids is None:
             issue_ids = ctx.changed_issue_ids
@@ -86,8 +80,7 @@ class IssueDigestService:
             sources = (sources_by_issue or {}).get(iss["id"]) if sources_by_issue else None
             if sources is None:
                 sources = self._sources_for(iss["id"])
-            press_stance = iss.get("press_stance") or [] if press or iss.get("press_stance") else []
-            digest = build_digest(iss, sources, now, press_stance=press_stance)
+            digest = build_digest(iss, sources, now)
             patch = {}
             if not _same_digest(iss.get("digest"), digest):
                 patch["digest"] = digest

@@ -12,6 +12,7 @@ from utils.doc_order import order_by_ids
 from utils.cursor import encode_cursor, decode_cursor, valid_page_cursor
 from utils.article_meta import attach_articles
 from utils.issue_list_query import build_query_plan
+from utils.original_report import public_report
 
 COLLECTION = "issues"
 
@@ -143,6 +144,18 @@ class IssueService:
             return {"success": False, "message": "이슈를 찾을 수 없습니다."}
         issue = doc.to_dict()
         issue["id"] = doc.id
+        public = to_summary(issue)
+        issue["summary"] = public["summary"]
+        issue["digest"] = public["digest"]
+        if public.get("summary_basis"):
+            issue["summary_basis"] = public["summary_basis"]
+        issue.pop("press_stance", None)
+        issue.pop("report_draft", None)
+        report = public_report(doc.id, issue.pop("published_report", None))
+        if report and issue.get("active") is not False:
+            issue["report"] = report
+        else:
+            issue.pop("report", None)
         issue["events"] = sort_events(issue.get("events", []))
         ids = IssueService._ordered_article_ids(issue)
         articles = IssueService._load_articles(ids[:article_limit])
@@ -243,7 +256,7 @@ class IssueService:
     def _refresh_digest(issue_id: str) -> None:
         try:
             from services.issue_digest_service import issue_digest_service
-            issue_digest_service.refresh(issue_ids=[issue_id], press=False)
+            issue_digest_service.refresh(issue_ids=[issue_id])
         except Exception as e:  # noqa: BLE001 — 관리자 쓰기 자체는 성공시킨다
             print(f"[issue digest refresh] {e!r}")
 

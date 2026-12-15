@@ -52,7 +52,7 @@ class IssueClusterService:
                     return 0
                 n = 0
                 for a in arts:
-                    text = a.get("title", "") + " " + a.get("ai_summary", "")
+                    text = a.get("title", "")
                     if law_mention(law_name, text) or (full_title and law_mention(full_title, text) == "alias"):
                         n += 1
                 return n

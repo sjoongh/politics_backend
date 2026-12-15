@@ -105,8 +105,6 @@ async def _run_step(step: str, ctx):
         if os.getenv("LINK_NEWS_ISSUES", "0").strip() not in ("1", "true", "yes", "on"):
             return {"success": True, "message": "비활성(LINK_NEWS_ISSUES=0)", "data": {}}
         return await link.link_news_issues(ctx=ctx)
-    if step == "summarize_pending_issues":
-        return await nis.summarize_pending_issues(ctx=ctx)
     from services.issue_digest_service import issue_digest_service
     if step == "refresh_digest":
         return issue_digest_service.refresh(ctx=ctx)
@@ -123,6 +121,9 @@ async def _run_step(step: str, ctx):
 
 def _check_freshness() -> dict:
     """최신 기사 수집 시각이 8시간보다 오래면 실패 → 워크플로 실패 → GitHub 실패 알림 메일(무료 감시)."""
+    from utils.collect_config import press_feeds_enabled
+    if not press_feeds_enabled():
+        return {"success": True, "message": "언론사 피드 비활성"}
     from datetime import timezone as _tz
     from google.cloud import firestore as _fs
     from firebase.firebase_config import db

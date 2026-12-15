@@ -129,7 +129,7 @@ def apply_pair(db, by_id, gone_id, keep_id) -> int:
     db.collection("issues").document(keep_id).update(patch)
     keep.update(patch)
     moved = _move_sources(db, gone_id, keep_id)
-    issue_digest_service.refresh(issue_ids=[keep_id], press=False)
+    issue_digest_service.refresh(issue_ids=[keep_id])
     db.collection("issues").document(gone_id).update(
         {"merged_into": keep_id, "active": False, "updated_at": patch["updated_at"]})
     return moved

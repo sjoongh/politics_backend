@@ -1,5 +1,6 @@
 """날짜별 판(edition) 순수 계산. 날짜 경계는 KST, 소스의 published_at 기준(기사 수집 시각은 쓰지 않는다)."""
 from datetime import datetime, timedelta, timezone
+from utils.issue_rules import to_summary
 
 KST = timezone(timedelta(hours=9))
 TOP_N = 3
@@ -24,7 +25,12 @@ def kst_date(ts):
 
 def _snapshot(issue: dict) -> dict:
     dg = issue.get("digest") or {}
-    out = {k: issue.get(k) for k in SNAPSHOT_KEYS}
+    summary = to_summary(issue)
+    out = {k: summary.get(k) for k in SNAPSHOT_KEYS}
+    if summary.get("summary_basis"):
+        out["summary_basis"] = summary["summary_basis"]
+    if summary.get("has_report"):
+        out["has_report"] = True
     out["counts"] = dg.get("counts") or {}
     out["vote"] = dg.get("vote")
     out["stance"] = [s for s in (dg.get("stance") or []) if s.get("basis") in ("official", "vote")][:3]

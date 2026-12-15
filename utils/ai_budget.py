@@ -130,9 +130,6 @@ def budget() -> AiBudget:
     today = datetime.now(KST).strftime("%Y-%m-%d")
     if _BUDGET is None or _BUDGET.today != today:
         per_kind = dict(DEFAULT_PER_KIND)
-        if os.getenv("STANCE_PRESS", "0").strip() in ("1", "true", "yes", "on"):
-            per_kind["stance"] = 4
-        per_kind["article"] = _env_int("GEMINI_ARTICLE_CAP", 0)   # 기사별 AI 요약(기본 0: RSS 요약 저장)
         _BUDGET = AiBudget(limit=_env_int("GEMINI_DAILY_BUDGET", DEFAULT_LIMIT), today=today,
                            store=_FirestoreStore(f"ai_budget_{today}"), per_kind=per_kind)
     return _BUDGET
