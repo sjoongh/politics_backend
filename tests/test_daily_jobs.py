@@ -122,11 +122,17 @@ def test_daily_only_saves_one_verified_local_draft(tmp_path, monkeypatch, change
     monkeypatch.setattr(daily, "write_story", write)
     monkeypatch.setattr(daily, "research", lambda p: (records, evidence + ["변경"] if changed else evidence))
     monkeypatch.setattr(daily, "save_draft", save)
+    pack = Mock(return_value=tmp_path / "result.review")
+    monkeypatch.setattr(daily, "save_pack", pack)
     assert daily.daily(DAY) == "candidate i1"
     assert not write.called and not save.called
-    assert daily.daily(DAY, True) == ("skip-unverified" if changed else "draft result.json")
+    assert not pack.called
+    assert daily.daily(DAY, True) == ("skip-unverified" if changed else "draft result.json review result.review/index.html")
     assert daily.daily(DAY, True) == "already-checked"
     assert write.call_count == 1 and save.call_count == int(not changed)
+    assert pack.call_count == int(not changed)
+    if not changed:
+        pack.assert_called_once_with(save.call_args.args[0], evidence, tmp_path / "result.json", DAY)
 
 
 def test_daily_no_generation_without_materials(tmp_path, monkeypatch):
