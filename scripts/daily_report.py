@@ -1,4 +1,4 @@
-"""한국 시각 자정에 검수 전 초안 최대 한 건. --write 없이는 후보만 조회한다."""
+"""한국 시각 자정에 검수 전 초안 최대 한 건과 홍보 자료를 저장한다. --write 없이는 후보만 조회한다."""
 import argparse
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta
@@ -14,6 +14,7 @@ import tomllib
 import httpx
 
 from scripts.report import research, save_draft
+from scripts.review_pack import save_pack
 from services.press_research import collect_press
 from services.report_writer import compose, evidence_for, prepare, writing_materials
 from utils.edition import KST, kst_date
@@ -126,7 +127,14 @@ def daily(day, write=False):
             draft = compose(packet, verified, story)
         except (ValueError, httpx.HTTPError):
             return "skip-unverified"
-        return "draft " + save_draft(draft).name
+        path = save_draft(draft)
+        # 기사 저장 뒤 카드만 실패해도 원고와 당일 집필 표시는 보존한다.
+        try:
+            pack = save_pack(draft, verified, path, day)
+        except Exception as error:
+            print("review-pack-failed", path.name, type(error).__name__, file=sys.stderr)
+            raise
+        return f"draft {path.name} review {pack.name}/index.html"
     return "no-candidate" if not write else "skip-insufficient"
 
 
