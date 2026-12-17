@@ -16,14 +16,14 @@ CHANNELS = (
 
 
 def posts(issue_id, headline, note, lead):
-    hook = note.question if note else headline
+    hook = note.heading if note else headline
     summary = note.answer if note else lead
     # 긴 문단은 결론이나 단서가 잘릴 수 있어 통째로 빼고 링크로 연결한다.
     short = summary if len(summary) < 175 else ""
     full = f"{hook}\n\n{summary}" if summary else hook
     captions = (
         hook + ("\n\n" + summary if len(hook + summary) <= 116 else ""),
-        full + "\n\n어떤 부분이 가장 궁금한가요?",
+        full,
         full + "\n\n#브리핑코리아 #정책브리핑",
         full + "\n\n관련 이슈와 자료를 한곳에서 확인하세요.",
         full + ("\n\n" + note.detail if note else "") + "\n\n관련 이슈",

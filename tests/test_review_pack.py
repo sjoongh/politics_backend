@@ -39,11 +39,14 @@ def test_match_uses_exact_laws_and_role_or_bill_id():
 
 @pytest.mark.parametrize("note", [CUSTOMS, MINISTERS, JUDGES])
 def test_render_uses_all_five_rows_and_preserves_qualifiers(note):
+    assert "?" not in note.heading + note.comparison
+    captions = posts("sample", "기사 제목", note, "기사 본문")
+    assert all("?" not in p["text"] and "멈출까" not in p["text"] for p in captions)
     assert len(note.rows) == 5
     assert {"한국", "미국", "일본", "스위스"} <= {r.place for r in note.rows}
     assert all(r.url.startswith("https://") and r.scope and r.source for r in note.rows)
     for comparison in (None, note):
-        data = card(note.question, note.answer, note.checked, comparison=comparison)
+        data = card(note.heading, note.answer, note.checked, comparison=comparison)
         with Image.open(BytesIO(data)) as image:
             assert image.size == (1080, 1350)
             image.verify()
@@ -57,7 +60,7 @@ def test_pack_only_writes_review_files_and_keeps_prior_edits(tmp_path):
     out = save_pack(draft, TEXTS, path, DAY)
     assert {p.name for p in out.iterdir()} == {"card.png", "comparison.png", "posts.json", "index.html"}
     html = (out / "index.html").read_text()
-    assert "&amp; 검토" in html and "미발행 초안" in html and JUDGES.question in html
+    assert "&amp; 검토" in html and "미발행 초안" in html and JUDGES.heading in html
     data = json.loads((out / "posts.json").read_text())
     assert data["status"] == "draft"
     assert len(data["posts"]) == 7

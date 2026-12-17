@@ -141,3 +141,61 @@ def test_daily_no_generation_without_materials(tmp_path, monkeypatch):
     monkeypatch.setattr(daily, "materials", Mock(side_effect=ValueError))
     monkeypatch.setattr(daily, "write_story", Mock(side_effect=AssertionError))
     assert daily.daily(DAY, True) == "skip-insufficient"
+
+
+def test_retry_reads_only_and_omit_sensitive_message(tmp_path, monkeypatch, capsys):
+    errors = daily.api_errors
+    error = errors.RetryError("secret", errors.ServiceUnavailable("private"))
+    monkeypatch.setattr(daily, "FOLDER", tmp_path)
+    monkeypatch.setattr(daily.time, "sleep", Mock())
+    ranked = Mock(side_effect=[error, [issue(1)]])
+    monkeypatch.setattr(daily, "ranked", ranked)
+    monkeypatch.setattr(daily, "materials", Mock(return_value=("packet", [])))
+    monkeypatch.setattr(daily, "writing_materials", Mock(return_value={}))
+    write = Mock(return_value="story")
+    monkeypatch.setattr(daily, "write_story", write)
+    verify = Mock(side_effect=[error, error])
+    monkeypatch.setattr(daily, "research", verify)
+    with pytest.raises(errors.RetryError):
+        daily.daily(DAY, True)
+    assert daily.daily(DAY, True) == "already-checked"
+    assert ranked.call_count == verify.call_count == 2 and write.call_count == 1
+    log = capsys.readouterr().err
+    assert "ranked retry RetryError ServiceUnavailable" in log and "verify failed" in log
+    assert "secret" not in log and "private" not in log
+
+
+def test_no_retry_for_permission_failure_or_invalid_input(monkeypatch):
+    for exc in [daily.api_errors.PermissionDenied("denied"), ValueError("invalid")]:
+        read = Mock(side_effect=exc)
+        with pytest.raises(type(exc)):
+            daily.read_with_retry("materials", read)
+        read.assert_called_once()
+
+
+def test_invalid_materials_do_not_reserve_writer(tmp_path, monkeypatch):
+    monkeypatch.setattr(daily, "FOLDER", tmp_path)
+    monkeypatch.setattr(daily, "ranked", lambda: [issue(1)])
+    monkeypatch.setattr(daily, "materials", Mock(return_value=("packet", [])))
+    monkeypatch.setattr(daily, "writing_materials", Mock(side_effect=ValueError))
+    monkeypatch.setattr(daily, "write_story", Mock(side_effect=AssertionError))
+    assert daily.daily(DAY, True) == "skip-insufficient"
+    assert not list(tmp_path.glob(".daily-*"))
+
+
+@pytest.mark.parametrize("stage", ["write", "verify", "compose"])
+def test_failed_stage_is_recorded_without_details(stage, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(daily, "FOLDER", tmp_path)
+    monkeypatch.setattr(daily, "ranked", lambda: [issue(1)])
+    monkeypatch.setattr(daily, "materials", lambda row: ("packet", []))
+    monkeypatch.setattr(daily, "writing_materials", Mock(return_value={}))
+    steps = {"write": Mock(return_value="story"), "verify": Mock(return_value=([], [])), "compose": Mock()}
+    steps[stage].side_effect = ValueError("confidential")
+    monkeypatch.setattr(daily, "write_story", steps["write"])
+    monkeypatch.setattr(daily, "research", steps["verify"])
+    monkeypatch.setattr(daily, "compose", steps["compose"])
+    assert daily.daily(DAY, True) == "skip-unverified"
+    assert daily.daily(DAY, True) == "already-checked"
+    steps["write"].assert_called_once()
+    log = capsys.readouterr().err
+    assert "skip-unverified " + stage in log and "confidential" not in log

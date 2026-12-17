@@ -7,12 +7,15 @@ import json
 from pathlib import Path
 
 import httpx
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
+from services.checked_records import with_records
+from services.political_context import with_history
 from services.report_writer import compose, evidence_for, prepare, writing_materials
 from services.press_research import collect_press
 from utils.ai_budget import KST
-from utils.original_report import Assignment, Draft, PublicEdition, Released, Research, Story, fingerprint
+from utils.original_report import (AnalysisStory, Assignment, Draft, PublicEdition, Released, Research,
+                                   HypothesisParagraph, Story, fingerprint, reader_lines, reader_text)
 
 
 def release(ref, draft, reviewed_hash, revision, *, batch):
@@ -59,7 +62,7 @@ def save_draft(draft):
     path = save_local(draft, "draft")
     with path.with_suffix(".md").open("x", encoding="utf8") as handle:
         handle.write("미발행 초안\n\n# " + draft.story.headline + "\n\n"
-                     + "\n\n".join(p.text for p in draft.story.paragraphs) + "\n")
+                     + "\n\n".join(reader_lines(draft.story)) + "\n")
     return path
 
 
@@ -79,7 +82,8 @@ def main():
     try:
         raw = args.file.read_text(encoding="utf8")
         if args.action in ("sources", "prepare"):
-            task = Assignment.model_validate_json(raw)
+            task = with_records(Assignment.model_validate_json(raw))
+            task = with_history(task, datetime.now(KST).date(), Path(__file__).resolve().parents[1] / "report-drafts")
             with redirect_stdout(sys.stderr):
                 press, evidence = research(task, args.article)
             if args.action == "sources":
@@ -93,8 +97,8 @@ def main():
             return
         if args.action == "draft":
             packet = Research.model_validate_json(raw)
-            story = Story.model_validate_json(sys.stdin.read() if args.story == "-"
-                                              else Path(args.story).read_text(encoding="utf8"))
+            story = TypeAdapter(AnalysisStory | Story).validate_json(
+                sys.stdin.read() if args.story == "-" else Path(args.story).read_text(encoding="utf8"))
             with redirect_stdout(sys.stderr):
                 _, evidence = research(packet)
             draft = compose(packet, evidence, story)
@@ -106,7 +110,10 @@ def main():
         if args.action == "review":
             print(draft.issue_id, draft.story.headline)
             for paragraph in draft.story.paragraphs:
-                print(paragraph.text, paragraph.refs)
+                print(reader_text(paragraph), paragraph.refs)
+                if isinstance(paragraph, HypothesisParagraph):
+                    print("반론", paragraph.counter, "예상 행동", paragraph.move,
+                          "뒷받침", paragraph.supports, "반증", paragraph.weakens, sep="\n")
             for n, (source, text) in enumerate(zip(draft.sources, evidence), 1):
                 print(f"\n[{n}] {source.url}\n{text}")
             for n, record in enumerate(draft.press, len(draft.sources) + 1):

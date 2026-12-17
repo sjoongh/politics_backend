@@ -1,8 +1,8 @@
 """검수용 제도 설명. 기준일·근거를 붙이고, 개별 사건의 결론이나 시행 여부를 추정하지 않는다."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import re
 
-from utils.original_report import Draft, Statute, Vote
+from utils.original_report import CheckedRecord, Draft, Statute, Vote
 
 
 def law(name, article):
@@ -21,7 +21,7 @@ class Comparison:
 @dataclass(frozen=True)
 class Note:
     checked: str
-    question: str
+    heading: str
     answer: str
     detail: str
     comparison: str
@@ -38,13 +38,13 @@ BILL_PDF = "https://likms.assembly.go.kr/filegate/servlet/FileGate?bookId=df6fff
 
 CUSTOMS = Note(
     "2026-12-16",
-    "수입 신고 기한이 줄면 배송도 빨라질까?",
-    "개정안은 특정 수입품의 신고 기한을 30일에서 20일로 줄인다. 업체가 신고할 수 있는 기간이 10일 짧아진다. 소비자 배송일이나 판매가격을 정한 조항은 아니다.",
+    "관세법 개정안, 특정 수입품 신고 기한 30일에서 20일로 단축",
+    "대상은 할당관세 집중관리품목 등 대통령령으로 정하는 물품이다. 실제 적용 시점과 품목은 공포문과 시행령에서 확인해야 한다.",
     "국회에서 12월 2일 가결돼 11일 정부로 이송됐다. 확인 시점에 국회 기록에서 공포일은 확인되지 않았다. "
     "의안은 이 조항을 2027년 1월 1일부터 시행하고, 시행 뒤 지정장치장·보세창고에 반입하거나 보세구역 밖에 장치하는 물품부터 적용하도록 했다. "
     "할당관세 집중관리품목 등 대통령령으로 정하는 대상에 한한다. 반입·장치 뒤 집중관리품목이 되면 관리 시작일부터 20일째와 원래 반입·장치일부터 30일째 중 이른 날이 기한이다. "
     "예를 들어 반입 15일 뒤 관리가 시작되면 35일째가 아니라 30일째가 한도다. 실제 적용 전 공포문과 시행령을 확인해야 한다.",
-    "수입 화물에 어떤 기한이 붙을까?",
+    "국가별 수입 신고와 보관 기한",
     (
         Comparison("한국", "30일 → 20일", "개정안상 지정 물품의 신고 기한. 원칙적으로 반입일 또는 장치일부터 계산한다.", "의안 제2223412호 14·18·19쪽", BILL_PDF),
         Comparison("미국", "15일", "일반 수입신고 대상은 하역 후 달력일로 계산한다. 보세운송 화물은 목적항 도착이 기준이다.", "미국 연방규정 19 CFR §141.5, 2025년판", "https://www.govinfo.gov/content/pkg/CFR-2025-title19-vol2/pdf/CFR-2025-title19-vol2-sec141-5.pdf"),
@@ -58,12 +58,12 @@ CUSTOMS = Note(
 
 JUDGES = Note(
     "2026-12-16",
-    "대법원장이 직무를 못 하면 내 재판도 멈출까?",
-    "대법원장이 직무를 수행할 수 없으면 선임대법관이 권한을 대행한다. 탄핵 논의만으로 개별 사건의 재판 날짜나 판결 효력이 바뀐다고 볼 수 없다.",
+    "대법원장 직무 정지 시 선임대법관이 권한 대행",
+    "법원조직법 제13조는 대법원장이 직무를 수행할 수 없을 때의 대행자를 정한다. 개별 사건의 기일 변경 여부는 담당 법원의 통지로 확인한다.",
     "국회가 법관에 대한 탄핵소추를 의결하면 심판이 있을 때까지 당사자의 권한 행사가 정지된다. "
     "국회 소추와 헌법재판소의 파면 결정은 별개다. 사건 당사자는 담당 법원의 기일 통지를 확인해야 한다. "
     "이 절차 설명만으로 특정 소추안의 의결 여부나 개별 재판의 지연 여부를 판단할 수 없다.",
-    "법관의 파면은 누가 결정할까?",
+    "국가별 법관 파면 절차와 임기",
     (
         Comparison("한국", "재판관 6명 이상", "헌법재판소의 정원은 9명이다. 탄핵을 인용하려면 재판관 6명 이상이 찬성해야 한다.", "대한민국헌법 제113조", law("대한민국헌법", 113)),
         Comparison("미국", "출석 상원의원 3분의 2 이상", "하원이 소추하고 상원이 심판한다. 100명이 출석하면 유죄에 67명 이상이 찬성해야 한다.", "미국 헌법 제1조 제2·3절", US),
@@ -78,11 +78,11 @@ JUDGES = Note(
 
 MINISTERS = Note(
     "2026-12-16",
-    "장관 청문회가 늦어지면 지원금도 늦어질까?",
-    "장관 후보자 검증 일정만으로 지원금 지급일이나 신청 자격이 바뀌지는 않는다. 내 신청에 영향이 있는지는 해당 사업의 공고와 지급 일정을 확인해야 한다.",
+    "장관 인사청문 기한은 요청안 제출일부터 원칙적으로 20일",
+    "국회가 기한 내에 보고서를 보내지 못하면 대통령은 최대 10일의 기간을 정해 다시 송부를 요청할 수 있다.",
     "국회는 요청안 제출일부터 원칙적으로 20일 안에 청문을 마쳐야 한다. 부득이하게 보고서를 보내지 못하면 대통령 등은 다음 날부터 10일 이내의 범위에서 송부를 다시 요청할 수 있다. "
     "이 기간에도 보고서가 오지 않으면 장관을 임명할 수 있다. 국회 임명동의가 필요한 국무총리 등은 다른 절차를 따른다.",
-    "장관을 정할 때 의회는 어떤 역할을 할까?",
+    "국가별 장관 임명 절차와 의회의 역할",
     (
         Comparison("한국", "국회 인사청문", "국무총리가 국무위원 중에서 제청하고 대통령이 임명한다. 장관 인사청문 보고서 채택과 국회 임명동의는 구별된다.", "헌법 제94조", law("대한민국헌법", 94)),
         Comparison("미국", "상원 인준", "연방 부처 장관은 대통령이 지명하고 상원의 동의를 받아 임명한다.", "미국 헌법 제2조 제2절", US),
@@ -105,6 +105,17 @@ def note_for(draft: Draft) -> Note | None:
     text = ' '.join(p.text for p in draft.story.paragraphs)
     if ({("대한민국헌법", 65, 0), ("국회법", 130, 0)} <= laws and
             re.search(r"대법원장(?:에 대한|의)?\s*탄핵", text)):
+        # 의안 기록에 근거한 가결 기사에만 그 사건의 제목을 쓴다. 논의 단계에는 제도 설명을 유지한다.
+        first = draft.story.paragraphs[0]
+        bill = next((r for i, r in enumerate(draft.sources, 1)
+                     if i in first.refs and isinstance(r, CheckedRecord) and r.kind == "record" and not r.party
+                     and re.fullmatch(r"의안 \d+ · 발의와 가결", r.label)
+                     and r.url.startswith("https://likms.assembly.go.kr/")), None)
+        vote = re.fullmatch(r"(.+ 대법원장 탄핵소추안), (\d+월 \d+일) 국회 가결", draft.story.headline)
+        if bill and vote and first.text.startswith(f"{vote[1]}이 {vote[2]} 국회를 통과했다."):
+            return replace(JUDGES, heading=draft.story.headline,
+                           answer="소추의결서가 송달되면 대법원장의 권한 행사가 정지되고 선임대법관이 권한을 대행한다. 파면 여부는 헌법재판소가 결정한다.",
+                           sources=((f"국회 의안 제{bill.label.split()[1]}호", bill.url), *JUDGES.sources))
         return JUDGES
     if ({("국회법", 65, 2), ("인사청문회법", 6, 0)} <= laws and
             re.search(r"장관\s*후보자(?:의)?\s*(?:인사)?청문회", text)):
