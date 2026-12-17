@@ -106,3 +106,17 @@ def test_review_and_public_contract():
     assert to_summary(issue)["summary"] == draft.story.headline
     assert select_top_issues([issue], "2026-12-15")[0]["has_report"]
     assert "has_report" not in to_summary({**issue, "published_report": draft.model_dump()})
+
+
+def test_restore_law_suffix_only_for_exact_assembly_title():
+    ref = Vote(kind="vote", bill_id="PRC_" + "A" * 30)
+    stem = "공원, 하천 관리에 관한"
+    row = {"type": "assembly_vote", "actor_type": "assembly", "law_name": stem,
+           "title": f"표결: {stem} 법률안(위원장)", "issue_ids": ["i1"], "url": ref.url,
+           "published_at": "2026-01-01", "vote": {"bill_id": ref.bill_id, "yes": 150, "no": 100, "abstain": 5}}
+    assert stem + " 법률 관련 안건" in report_writer.vote_text(ref, "i1", row)
+    for invalid in ({"procedural": True}, {"title": ""}, {"title": f"표결: {stem} 결의안"},
+                    {"title": f"표결: {stem} 법률안 철회"}, {"law_name": "다른 관리에 관한"},
+                    {"title": f"표결: {stem} 법률안(회기결정의 건)"}):
+        with pytest.raises(ValueError, match="법률 표결"):
+            report_writer.vote_text(ref, "i1", {**row, **invalid})
